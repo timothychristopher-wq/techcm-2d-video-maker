@@ -1,0 +1,40 @@
+name: render
+run-name: render job ${{ inputs.release_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Draft release that holds the job files
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-${{ inputs.release_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      RELEASE_ID: ${{ inputs.release_id }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install ffmpeg, cairo and numpy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig python3-cairo python3-numpy python3-pil
+
+      - name: Render and upload the videos
+        timeout-minutes: 165
+        run: /usr/bin/python3 worker.py "$RELEASE_ID"
+
+      - name: Report a failure
+        if: ${{ failure() || cancelled() }}
+        run: /usr/bin/python3 worker.py --failed "$RELEASE_ID"

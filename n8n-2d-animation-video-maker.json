@@ -1,0 +1,746 @@
+{
+  "name": "2D Animation Video Maker (script + voiceover to long video and reels)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "2D Animation Video Maker",
+        "formDescription": "Upload your voiceover and the exact script it reads. You will get an email with download links for the long video and the short reels. Rendering takes several minutes for each minute of audio.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Video title",
+              "fieldName": "title",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "The Door That Opened"
+            },
+            {
+              "fieldLabel": "Style",
+              "fieldName": "style",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Stickman (stories and life lessons)"
+                  },
+                  {
+                    "option": "Documentary (3D-look explainer)"
+                  },
+                  {
+                    "option": "Empire (history and maps)"
+                  },
+                  {
+                    "option": "Water (sea life and survival)"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Voiceover (mp3, wav or m4a)",
+              "fieldName": "voiceover",
+              "fieldType": "file",
+              "requiredField": true,
+              "multipleFiles": false,
+              "acceptFileTypes": ".mp3, .wav, .m4a"
+            },
+            {
+              "fieldLabel": "Script file (.txt)",
+              "fieldName": "script_file",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".txt, .md"
+            },
+            {
+              "fieldLabel": "Or paste the script here",
+              "fieldName": "script_text",
+              "fieldType": "textarea",
+              "placeholder": "Only needed if you did not upload a script file"
+            },
+            {
+              "fieldLabel": "What to make",
+              "fieldName": "outputs",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "defaultValue": "Long video and short reels",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Long video and short reels"
+                  },
+                  {
+                    "option": "Long video only"
+                  },
+                  {
+                    "option": "Short reels only"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Number of reels (1 to 6)",
+              "fieldName": "reels",
+              "fieldType": "number",
+              "defaultValue": "3"
+            },
+            {
+              "fieldLabel": "Captions on reels",
+              "fieldName": "captions",
+              "fieldType": "dropdown",
+              "defaultValue": "Yes",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes"
+                  },
+                  {
+                    "option": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Background music",
+              "fieldName": "music",
+              "fieldType": "dropdown",
+              "defaultValue": "Yes",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes"
+                  },
+                  {
+                    "option": "No"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Make my videos",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Received. Your videos are being made. Watch your email for the download links."
+            }
+          }
+        }
+      },
+      "id": "b626bcc5-322a-408a-b0af-3a3f14676de7",
+      "name": "Upload Script and Voiceover",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "7bff3530-6c50-47d6-b16f-afa2c83ac36d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "37c427a5-883d-421e-a86b-ac73029ad4c9",
+              "name": "github_owner",
+              "value": "YOUR_GITHUB_USERNAME",
+              "type": "string"
+            },
+            {
+              "id": "8e0ee809-4eb2-4e0f-ba5f-d2e9c81865c8",
+              "name": "github_repo",
+              "value": "techcm-video-renderer",
+              "type": "string"
+            },
+            {
+              "id": "ac080dae-dd96-4ead-b0d3-bb1293ef6d3d",
+              "name": "github_branch",
+              "value": "main",
+              "type": "string"
+            },
+            {
+              "id": "1ddea63a-8b67-45d5-860d-db060cf86dd8",
+              "name": "notify_email",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "97ffae9e-2a84-443c-be7b-a6f5a8f5143f",
+              "name": "resume_url",
+              "value": "={{ $execution.resumeUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "e2bb2b45-6137-4706-8b22-b06c428b3efb",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads the form, checks it, and describes the render job.\nconst item = $input.first();\nconst f = item.json;\nconst binary = item.binary || {};\nconst text = (...names) => {\n  for (const n of names) if (f[n] !== undefined && f[n] !== null && String(f[n]).trim() !== '') return String(f[n]).trim();\n  return '';\n};\n\nconst owner = text('github_owner'), repo = text('github_repo'), branch = text('github_branch') || 'main';\nconst email = text('notify_email');\nif (!/^[A-Za-z0-9-]+$/.test(owner) || !/^[A-Za-z0-9._-]+$/.test(repo)) {\n  throw new Error('Setup needed: open the Settings node and enter your GitHub username (github_owner) and repository name (github_repo).');\n}\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || /@example\\.com$/i.test(email)) {\n  throw new Error('Setup needed: open the Settings node and enter the email address that should receive the download links (notify_email).');\n}\n\nconst files = Object.entries(binary).map(([key, b]) => ({\n  key, b,\n  ext: (String(b.fileName || '').match(/\\.([A-Za-z0-9]+)$/)?.[1] || b.fileExtension || '').toLowerCase(),\n}));\nconst voice = files.find(x => ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'].includes(x.ext));\nconst doc = files.find(x => ['txt', 'md'].includes(x.ext));\n\nlet script = '';\nif (doc) script = Buffer.from(await this.helpers.getBinaryDataBuffer(0, doc.key)).toString('utf8');\nif (!script.trim()) script = text('script_text', 'Or paste the script here');\nscript = script.replace(/^﻿/, '').replace(/\\r\\n?/g, '\\n').trim();\n\n// Same sentence split as the renderer, so AI scene numbers line up.\nconst sentences = script.replace(/<[^>]+>|\\[[^\\]]+\\]/g, ' ')\n  .split(/(?<=[.!?।…])\\s+|\\n+/).map(s => s.trim()).filter(s => /[\\p{L}\\p{N}_]/u.test(s));\n\nconst title = (text('title', 'Video title') || 'My video').slice(0, 80);\nconst style = text('style', 'Style').split(/[^A-Za-z]/)[0].toLowerCase();\nconst make = text('outputs', 'What to make');\nconst outputs = /^long video only/i.test(make) ? 'long' : /^short/i.test(make) ? 'reels' : 'both';\nconst reels = Math.min(6, Math.max(1, Math.round(Number(text('reels', 'Number of reels')) || 3)));\n\nconst problems = [];\nif (!voice) problems.push('No voiceover found. Upload an .mp3, .wav or .m4a file.');\nif (!sentences.length) problems.push('No script found. Upload a .txt file or paste the script into the form.');\nif (!['stickman', 'documentary', 'empire', 'water'].includes(style)) problems.push('Choose one of the listed styles.');\nif (script.split(/\\s+/).length > 2600) problems.push('The script is longer than about 15 minutes of speech. Split it into parts and submit each one.');\n\nconst base = { ok: problems.length === 0, problems, title, owner, repo, branch, email };\nif (problems.length) return [{ json: base }];\n\nconst voiceName = `voice.${voice.ext}`;\nreturn [{\n  json: {\n    ...base,\n    style,\n    script,\n    numbered_script: sentences.map((s, i) => `${i}: ${s}`).join('\\n'),\n    tag: `job-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,\n    voice_name: voiceName,\n    job: {\n      title, style, voice: voiceName, outputs, reels,\n      captions: !/^no/i.test(text('captions', 'Captions on reels')),\n      music: !/^no/i.test(text('music', 'Background music')),\n      callback_url: text('resume_url'),\n    },\n  },\n  binary: { voice: { ...voice.b, fileName: voiceName } },\n}];\n"
+      },
+      "id": "2bfbef20-19fa-48ed-b84a-c117872f155b",
+      "name": "Prepare Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8bcd5a1f-5a35-4afc-9d8d-208d5a40832c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0b043e11-bccb-4b79-bc0c-fddeeebe92a6",
+      "name": "Input OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3.8-flash",
+          "cachedResultName": "models/gemini-3.8-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Style: {{ $json.style }}\nTitle: {{ $json.title }}\nReels wanted: {{ $json.job.reels }}\n\nNumbered sentences:\n{{ $json.numbered_script }}",
+              "role": "user"
+            }
+          ]
+        },
+        "simplify": true,
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {
+          "systemMessage": "You plan scenes for a 2D animation. Reply with JSON only, in this shape:\n{\"beats\":[{\"i\":0,\"label\":\"...\",\"mood\":\"...\",\"setting\":\"...\",\"time\":\"...\",\"action\":\"...\",\"character\":\"...\",\"icon\":\"...\",\"empire_scene\":\"...\",\"role\":\"...\",\"places\":[{\"name\":\"...\",\"lon\":0,\"lat\":0}],\"year\":1804,\"creature\":\"...\",\"water_scene\":\"...\"}],\n\"reels\":[{\"from\":0,\"to\":6,\"hook\":\"...\"}]}\nOne beat per sentence; i is the sentence number. Use only these values:\nmood: neutral happy laugh sad shock angry worried think tired smirk\nlabel: 1 to 3 words, in the script's language, naming the idea of that sentence\nStyle stickman: setting (street room office park void), time (day dusk night dawn storm), action (walk talk think phone desk celebrate sad crowd show symbol), character (friend woman stranger boss kid elder), icon (house money idea question heart book clock check cross star target key phone chart people lock warning).\nStyle documentary: icon (same list), year.\nStyle empire: empire_scene (map battle ruler march city sea), role (sultan janissary soldier archer mughal maratha rajput chola british king knight mongol queen scholar peasant merchant), places (real places named or clearly meant in the sentence, with accurate longitude and latitude, at most 3), year (only when the sentence states it).\nStyle water: creature (shark seal orca whale dolphin croc fish), water_scene (creature topdown hud journal deep boat).\nLeave out fields that do not belong to the style or that you are unsure about. Never invent facts, dates or places.\nreels: the strongest self-contained passages, each about 20 to 55 seconds when read aloud (roughly 50 to 130 words), not overlapping, with a hook of at most 6 words.",
+          "maxOutputTokens": 32000,
+          "temperature": 0.4
+        }
+      },
+      "id": "fe176623-8113-4afb-97ea-c0ffb6131d4b",
+      "name": "AI Scene Planner (optional)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        200
+      ],
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attaches the AI scene plan when the planner is switched on. Without it the renderer plans the scenes itself.\nconst job = $('Prepare Job').first().json;\nconst reply = $input.first().json;\nconst parts = reply?.content?.parts || reply?.candidates?.[0]?.content?.parts || [];\nlet plan = null;\nfor (const part of parts) {\n  if (!part || part.thought) continue;\n  let value = part.text;\n  if (typeof value === 'string') {\n    const found = value.match(/\\{[\\s\\S]*\\}/);\n    if (!found) continue;\n    try { value = JSON.parse(found[0]); } catch { continue; }\n  }\n  if (value && (Array.isArray(value.beats) || Array.isArray(value.reels))) { plan = value; break; }\n}\nreturn [{ json: { ...job, job: plan ? { ...job.job, plan } : job.job, ai_plan_used: Boolean(plan) } }];\n"
+      },
+      "id": "1a2e4ae3-d226-4a17-a7e8-a5fad3c9421f",
+      "name": "Add Scene Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $('Prepare Job').first().json.owner }}/{{ $('Prepare Job').first().json.repo }}/releases",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {},
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tag_name: $json.tag, name: $json.title, draft: true, body: 'Rendering. Files will appear here.' }) }}"
+      },
+      "id": "9344a273-a1f2-4f78-a9a8-932a87fe2870",
+      "name": "Create Draft Release",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The renderer needs three files: the voiceover, the script and the job description.\nconst job = $('Add Scene Plan').first().json;\nconst voice = $('Prepare Job').first().binary.voice;\nconst textFile = async (name, content, mime) => ({\n  json: { name },\n  binary: { data: await this.helpers.prepareBinaryData(Buffer.from(content, 'utf8'), name, mime) },\n});\nreturn [\n  { json: { name: job.voice_name }, binary: { data: voice } },\n  await textFile('script.txt', job.script, 'text/plain'),\n  await textFile('job.json', JSON.stringify(job.job), 'application/json'),\n];\n"
+      },
+      "id": "be426cea-9be4-4d36-a931-d7e5d97e47e2",
+      "name": "Build Job Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Create Draft Release').first().json.upload_url.split('{')[0] }}?name={{ encodeURIComponent($json.name) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "Content-Type",
+              "value": "={{ $binary.data.mimeType }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 300000
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data"
+      },
+      "id": "3d7d3182-60c6-42e3-9bb4-c4676f812669",
+      "name": "Upload Job Files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $('Prepare Job').first().json.owner }}/{{ $('Prepare Job').first().json.repo }}/actions/workflows/render.yml/dispatches",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {},
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ref: $('Prepare Job').first().json.branch, inputs: { release_id: String($('Create Draft Release').first().json.id) } }) }}"
+      },
+      "id": "1591e4db-c4b2-4abc-98d1-19a03beda637",
+      "name": "Start Render",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        200
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 4,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "id": "6a388ecb-8b05-4406-96cb-6c8936916019",
+      "name": "Wait For Render",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        200
+      ],
+      "webhookId": "e44f5358-a09f-48e1-aad5-c9320c4ab83e"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/{{ $('Prepare Job').first().json.owner }}/{{ $('Prepare Job').first().json.repo }}/releases/{{ $('Create Draft Release').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4b9025ff-1c9f-44cf-84b4-2a0a89baface",
+      "name": "Get Render Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        200
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the finished (or failed) GitHub release into an email.\nconst job = $('Prepare Job').first().json;\nconst release = $input.first().json;\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst assets = release.assets || [];\nconst has = name => assets.some(a => a.name === name);\nconst videos = assets.filter(a => a.name.endsWith('.mp4')).sort((a, b) => a.name.localeCompare(b.name));\nconst log = `https://github.com/${job.owner}/${job.repo}/actions`;\nconst signIn = '<p>Sign in to GitHub with the account that owns the repository first, otherwise the links show \"Not Found\".</p>';\nconst notes = release.body ? `<pre style=\"white-space:pre-wrap\">${esc(release.body)}</pre>` : '';\nlet subject, html;\nif (has('result.json')) {\n  const rows = videos.map(v => {\n    const kind = v.name.includes('-reel') ? 'Short reel' : 'Long video';\n    return `<li><b>${kind}</b>: <a href=\"${esc(v.browser_download_url)}\">${esc(v.name)}</a> (${(v.size / 1048576).toFixed(1)} MB)</li>`;\n  }).join('');\n  subject = `Your videos are ready: ${job.title}`;\n  html = `<h2>${esc(job.title)}</h2><p>Click a file to download it.</p><ul>${rows}</ul>` +\n    `<p><a href=\"${esc(release.html_url)}\">See all files in one place</a></p>${signIn}${notes}`;\n} else if (has('error.txt')) {\n  subject = `Video render failed: ${job.title}`;\n  html = `<h2>The render did not finish</h2>${notes}<p><a href=\"${esc(log)}\">Open the render logs</a></p>${signIn}`;\n} else {\n  subject = `Video render still not finished: ${job.title}`;\n  html = `<p>No result has appeared yet. Check the <a href=\"${esc(log)}\">render logs</a>. If the job is still running, ` +\n    `the files will appear on <a href=\"${esc(release.html_url)}\">this page</a>.</p>${signIn}`;\n}\nreturn [{ json: { subject, html } }];\n"
+      },
+      "id": "cb69072f-7df5-4449-8931-bd9d6efc863f",
+      "name": "Write Result Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One readable email for form mistakes and GitHub errors.\nconst job = $('Prepare Job').first().json;\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nlet reasons = job.problems || [];\nlet hint = 'Fix this and submit the form again.';\nif (job.ok) {\n  reasons = $input.all().map(i => {\n    const e = i.json.error ?? i.json;\n    return `${$prevNode.name}: ${typeof e === 'string' ? e : e.message || e.description || JSON.stringify(e)}`.slice(0, 600);\n  });\n  hint = 'Check the GitHub credential (the token needs Contents and Actions: Read and write on the renderer repository), ' +\n    'the values in the Settings node, and that .github/workflows/render.yml exists in the repository.';\n}\nreturn [{ json: {\n  subject: `Video job could not start: ${job.title}`,\n  html: `<h2>Your video job did not start</h2><ul>${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p>${esc(hint)}</p>`,\n} }];\n"
+      },
+      "id": "576ac2e5-5754-4200-a185-5427545b7416",
+      "name": "Explain Problem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Prepare Job').first().json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6dcb7f4d-88fd-4202-ac1c-0cb3ffedc6e1",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3120,
+        300
+      ],
+      "webhookId": "09611878-2a88-4a69-b273-521787d6a075"
+    },
+    {
+      "parameters": {
+        "content": "## Set up once\n1. Put the renderer files in a GitHub repository (see SETUP-GUIDE).\n2. Open **Settings**: your GitHub username, repository name and email.\n3. Choose your **GitHub** credential on the four GitHub nodes (HTTP Request).\n4. Check the Gmail credential on **Send Email**.\n5. Publish the workflow, then open the form's **Production URL**.",
+        "width": 700,
+        "height": 300,
+        "color": 4
+      },
+      "id": "9c055f8b-bdd3-45e3-882c-e90d9606533f",
+      "name": "Note: setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Optional: smarter scenes\nThis node is switched off. To use it, add a Google Gemini credential (or n8n credits), pick a model, then enable the node. The videos are made with or without it.",
+        "width": 420,
+        "height": 220,
+        "color": 7
+      },
+      "id": "ae4797c0-90d1-4659-a638-ff22d9eea824",
+      "name": "Note: AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Rendering happens on GitHub\nThe workflow sleeps here. The renderer wakes it when the videos are ready (4 hour safety limit). Do not use a test run of this node alone: submit the form instead.",
+        "width": 480,
+        "height": 220,
+        "color": 7
+      },
+      "id": "6c145889-70e4-457d-9de6-e8cd1ea5d26f",
+      "name": "Note: waiting",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        -60
+      ]
+    }
+  ],
+  "connections": {
+    "Upload Script and Voiceover": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Prepare Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Job": {
+      "main": [
+        [
+          {
+            "node": "Input OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input OK?": {
+      "main": [
+        [
+          {
+            "node": "AI Scene Planner (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Scene Planner (optional)": {
+      "main": [
+        [
+          {
+            "node": "Add Scene Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Scene Plan": {
+      "main": [
+        [
+          {
+            "node": "Create Draft Release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Draft Release": {
+      "main": [
+        [
+          {
+            "node": "Build Job Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Job Files": {
+      "main": [
+        [
+          {
+            "node": "Upload Job Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Job Files": {
+      "main": [
+        [
+          {
+            "node": "Start Render",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Render": {
+      "main": [
+        [
+          {
+            "node": "Wait For Render",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For Render": {
+      "main": [
+        [
+          {
+            "node": "Get Render Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Render Result": {
+      "main": [
+        [
+          {
+            "node": "Write Result Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Result Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Problem": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
